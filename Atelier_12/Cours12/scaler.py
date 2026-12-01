@@ -42,8 +42,10 @@ class Scaler(QWidget):
         self.setWindowFlags(Qt.Window)
         self.setWindowTitle("Scaler")
         self.scale_min, self.scale_max = DEFAULT_RANGE
+
         # Mémoire session
         self.presets = self.read_presets() # fait une copie
+        
         self.build_ui()
 
         # Mémoire live
@@ -68,7 +70,7 @@ class Scaler(QWidget):
 # Mémoire session
     def read_presets(self):
         if cmds.objExists(NODE):
-            
+
             presets_string = cmds.getAttr(f"{NODE}.{ATTR}")
 
             try:
@@ -128,6 +130,7 @@ class Scaler(QWidget):
 
 # memoire session
     def remember_presets(self):
+        
         if not cmds.objExists(NODE):
             cmds.createNode("network", name=NODE)
             cmds.addAttr(NODE, longName=ATTR, dataType="string")

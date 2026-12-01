@@ -10,11 +10,43 @@ from PySide6.QtWidgets import (
 
 # Constantes
 TASKS = []
+NODE = "tasks_presets_node"
+ATTR = "tasks_presets"
 
 def load_tasks():
-    return list(TASKS)
+    if cmds.objExists(NODE):
+        tasks_string = cmds.getAttr(f"{NODE}.{ATTR}")
+        try:
+            tasks_presets_array = json.loads(tasks_string)
+            return tasks_presets_array
+        except:
+            print(f"invalid json : {tasks_string}")
+
+    return []
 
 def save_tasks(tasks):
+
+    if not cmds.objExists(NODE):
+        cmds.createNode("network", name=NODE)
+        cmds.addAttr(NODE, longName=ATTR, dataType="string")
+
+    tasks_string = "["
+
+    for index in range(len(tasks)):
+
+        # Récupère le texte et l'état de la tâche
+        text = tasks[index]["text"]
+        state = str(tasks[index]["done"]).lower()
+
+        tasks_string += f'{{"text": "{text}", "done": {state}}}'
+
+        if index < len(tasks)-1:
+            tasks_string += ","
+
+    tasks_string += "]"
+
+    cmds.setAttr(f"{NODE}.{ATTR}", tasks_string, type="string")
+      
     TASKS.clear()
     TASKS.extend(tasks)
 
@@ -28,9 +60,14 @@ class TodoList(QWidget):
         super().__init__(maya_main_window())
         self.setWindowFlags(Qt.Window)
         self.setWindowTitle("To-doer")
+        
+        # Mémoire session
         self.tasks = load_tasks()
+
         self.build_ui()
         self.refresh_list()
+
+
 
     def build_ui(self):
         main_layout = QVBoxLayout(self)
@@ -59,6 +96,7 @@ class TodoList(QWidget):
         self.delete_button.clicked.connect(self.on_delete)
         main_layout.addWidget(self.delete_button)
 
+
     def refresh_list(self):
         self.list_widget.blockSignals(True)
         self.list_widget.clear()
@@ -66,12 +104,14 @@ class TodoList(QWidget):
             item = QListWidgetItem(task["text"])
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             if task["done"]:
-                state = Qt.CheckedDire 
+                state = Qt.Checked 
             else:
                 state = Qt.Unchecked
             item.setCheckState(state)
             self.list_widget.addItem(item)
         self.list_widget.blockSignals(False)
+
+
 
     def add_task(self, tasks, text):
         text = text.strip()
