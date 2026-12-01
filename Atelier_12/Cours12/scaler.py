@@ -1,13 +1,22 @@
+import json
 from maya import cmds
 import maya.OpenMayaUI as omui
 from shiboken6 import wrapInstance
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QWidget, QMessageBox, QVBoxLayout, QHBoxLayout, QLabel, QDoubleSpinBox, QSlider, QPushButton)
+from PySide6.QtWidgets import (
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QDoubleSpinBox,
+    QSlider,
+    QPushButton
+)
 
 # Constantes
 SLIDER_STEPS = 100
-DEFAULT_RANGE = (0.1, 3.0)
-DEFAULT_PRESETS = [0.5, 1.0, 2.0]
+DEFAULT_RANGE = (0.1, 5.0)
+DEFAULT_PRESETS = [0.5, 1.0, 3.0]
 NODE = "scaler_presets_node"
 ATTR = "scaler_presets"
 
@@ -26,7 +35,6 @@ def maya_main_window():
     return wrapInstance(int(pointer), QWidget)
 
 
-
 class Scaler(QWidget):
 
     def __init__(self):
@@ -34,7 +42,8 @@ class Scaler(QWidget):
         self.setWindowFlags(Qt.Window)
         self.setWindowTitle("Scaler")
         self.scale_min, self.scale_max = DEFAULT_RANGE
-        self.presets = list(DEFAULT_PRESETS) # fait une copie
+        # Mémoire session
+        self.presets = self.read_presets() # fait une copie
         self.build_ui()
 
         # Mémoire live
@@ -45,16 +54,29 @@ class Scaler(QWidget):
         self.selection_job = cmds.scriptJob(event=[selection_change_event, self.on_selection_changed])
 
     def on_selection_changed(self):
-        # QMessageBox.warning(self, "Selection Changed", "Selection Changed")
         selected_objects = cmds.ls(selection=True, transforms=True)
+
         if not selected_objects:
             return
+        
         attribute_name = f"{selected_objects[0]}.scaleX"
         scale_value = cmds.getAttr(attribute_name)
 
         self.set_silently(self.scale_spinbox, scale_value)
         self.sync_slider()
 
+# Mémoire session
+    def read_presets(self):
+        if cmds.objExists(NODE):
+            
+            presets_string = cmds.getAttr(f"{NODE}.{ATTR}")
+
+            try:
+                presets_array = json.loads(presets_string)
+                return presets_array
+            except:
+                print(f"invalid json : {presets_string}")
+        return DEFAULT_PRESETS
 
     def build_ui(self):
         main_layout = QVBoxLayout(self)
@@ -103,6 +125,7 @@ class Scaler(QWidget):
             button = QPushButton(f"{value:g}")
             button.clicked.connect(lambda checked=False, v=value: self.on_preset_clicked(v))
             self.presets_layout.addWidget(button)
+
 # memoire session
     def remember_presets(self):
         if not cmds.objExists(NODE):
@@ -115,8 +138,7 @@ class Scaler(QWidget):
             if index < len(self.presets)-1:
                 preset_string +=","
         preset_string +="]"
-        print(preset_string)
-        cmds.setAttr(f"{NODE}.{ATTR}",preset_string, type="string" )
+        cmds.setAttr(f"{NODE}.{ATTR}", preset_string, type="string")
 
 
     def set_silently(self, widget, value):
@@ -161,6 +183,7 @@ class Scaler(QWidget):
         if value in self.presets:
             self.presets.remove(value)
             self.refresh_presets()
+            self.remember_presets()
 
     def apply_scale(self, scale):
         for obj in cmds.ls(selection=True, transforms=True):
